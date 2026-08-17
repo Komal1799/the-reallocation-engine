@@ -40,6 +40,7 @@ const parseYaml = yaml.load;
 
 const PORTALS_PATH = process.env.REALLOCATION_ENGINE_PORTALS || 'data/ats/portals.yml';
 const SCAN_HISTORY_PATH = 'data/ats/scan-history.tsv';
+const COMPANY_STATUS_PATH = 'data/ats/company-scan-status.tsv';
 const PIPELINE_PATH = 'data/ats/pipeline.md';
 const APPLICATIONS_PATH = 'data/ats/applications.md';
 const PROVIDERS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), 'providers');
@@ -276,6 +277,16 @@ function appendToScanHistory(offers, date, status = 'added') {
   appendFileSync(SCAN_HISTORY_PATH, lines, 'utf-8');
 }
 
+function appendCompanyStatus(results, date) {
+  if (!existsSync(COMPANY_STATUS_PATH)) {
+    writeFileSync(COMPANY_STATUS_PATH, 'date\tcompany\tprovider\tstatus\tjob_count\tdetail\n', 'utf-8');
+  }
+  const lines = results.map(r =>
+    `${date}\t${r.company}\t${r.provider}\t${r.status}\t${r.job_count}\t${(r.detail || '').replace(/\t|\n/g, ' ')}`
+  ).join('\n') + '\n';
+  appendFileSync(COMPANY_STATUS_PATH, lines, 'utf-8');
+}
+
 // ── Parallel fetch with concurrency limit ───────────────────────────
 
 async function parallelFetch(tasks, limit) {
@@ -437,6 +448,7 @@ async function main() {
   let totalDupes = 0;
   const newOffers = [];
   const errors = [...resolveErrors];
+  const companyResults = [];
 
   const tasks = targets.map(company => async () => {
     let provider = company._provider;
@@ -462,6 +474,12 @@ async function main() {
         throw new Error(`${provider.id}: fetch() did not return an array`);
       }
       totalFound += jobs.length;
+      companyResults.push({
+        company: company.name,
+        provider: provider.id,
+        status: jobs.length > 0 ? 'ok' : 'empty',
+        job_count: jobs.length,
+      });
 
       for (const job of jobs) {
         if (!titleFilter(job.title)) {
@@ -488,6 +506,13 @@ async function main() {
       }
     } catch (err) {
       errors.push({ company: company.name, error: err.message });
+      companyResults.push({
+        company: company.name,
+        provider: company._provider?.id || 'unknown',
+        status: 'error',
+        job_count: 0,
+        detail: err.message,
+      });
     }
   });
 
@@ -508,6 +533,9 @@ async function main() {
   }
 
   // 6. Write results
+  if (!dryRun) {
+    appendCompanyStatus(companyResults, date);
+  }
   if (!dryRun && verifiedOffers.length > 0) {
     appendToPipeline(verifiedOffers);
     appendToScanHistory(verifiedOffers, date);
