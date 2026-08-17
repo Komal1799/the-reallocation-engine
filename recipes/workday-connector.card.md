@@ -2,7 +2,7 @@
 
 **Component:** `scripts/ats/providers/workday.mjs` + EMPTY/ERROR logging patch to `scripts/ats/scan.mjs`
 **Closes:** Ch 8 gap: "A new ATS provider connector... Must be zero-token, write to the unified postings schema, and separate EMPTY from ERROR."
-**Author:** Komal Pravinkumar
+**Author:** Komal Khairnar
 **Status:** Tested against 6 real companies plus 2 deliberate break cases. One real bug found and fixed during testing (see Failure Mode 1).
 
 ---
@@ -69,6 +69,14 @@ For each enabled Workday company in `portals.yml`:
 - **Ranks those skills by real frequency** across every scanned company's live Data Engineer / Data Analyst postings, mixing Workday, Greenhouse, and Lever results together into one combined ranking, so a student can see, concretely, which 3-4 skills actually show up most often in real open roles right now, rather than facing an undifferentiated, overwhelming list of every technology a job description happens to mention.
 
 This is a real, live aggregation over whatever companies are currently in the scanned list, not a claim about the industry as a whole, and not a substitute for a larger labor-market study. The skill-matching itself is title-and-description keyword matching, the same documented limitation as the connector's own title-only matching elsewhere in this card: it will miss skills phrased in ways the keyword list doesn't anticipate, and it can only ever reflect the specific companies someone has chosen to scan.
+
+**To run it:**
+
+```bash
+node scripts/ats/dashboard-server.mjs
+```
+
+No build step, no API keys, no separate install beyond what `npm install` already covers for the rest of the engine. It starts a local server and opens automatically at `http://localhost:5175`. Stop it with `Ctrl+C` like any other Node process.
 
 ---
 
